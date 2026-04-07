@@ -1,0 +1,69 @@
+module "api-service" {
+  source     = "terraform-google-modules/cloud-run/google//modules/v2"
+  project_id = "project-028d39f0-f399-4306-8e9"
+  location   = "us-central1"
+  service_name = "api-service"
+  containers = [{
+    container_image = "us-docker.pkg.dev/cloudrun/container/hello"
+    container_name  = "service-container"
+    ports = {
+      container_port = 8080
+    }
+    env_secret_vars = {
+      SECRET = {
+        secret  = module.db-credentials.id
+        version = "latest"
+      }
+    }
+    volume_mounts = [{
+      name       = "cloudsql"
+      mount_path = "/cloudsql"
+    }]
+    env_vars = {
+      CLOUD_SQL_DATABASE_HOST          = module.yarn-db.instance_first_ip_address
+      CLOUD_SQL_DATABASE_CONNECTION_NAME = module.yarn-db.instance_connection_name
+      CLOUD_SQL_DATABASE_NAME          = "default" # Assuming a default database name
+    }
+  }]
+  volumes = [{
+    name = "cloudsql"
+    cloud_sql_instance = {
+      instances = [module.yarn-db.instance_connection_name]
+    }
+  }]
+  service_account_project_roles = [
+    "roles/cloudsql.instanceUser",
+    "roles/cloudsql.client",
+    "roles/secretmanager.secretAccessor",
+    "roles/aiplatform.user"
+  ]
+  service_labels = {
+    vertex-ai = "true"
+  }
+}
+
+module "yarn-db" {
+  source          = "terraform-google-modules/sql-db/google//modules/postgresql"
+  project_id      = "project-028d39f0-f399-4306-8e9"
+  name            = "yarn-db"
+  region          = "us-central1"
+  database_version = "POSTGRES_15"
+  iam_users = [
+    "serviceAccount:${module.api-service.service_account_id.email}"
+  ]
+}
+
+module "db-credentials" {
+  source     = "GoogleCloudPlatform/secret-manager/google//modules/simple-secret"
+  project_id = "project-028d39f0-f399-4306-8e9"
+  name       = "db-credentials"
+  secret_data = module.yarn-db.generated_user_password
+}
+
+module "vertex-ai" {
+  source     = "terraform-google-modules/project-factory/google//modules/project_services"
+  project_id = "project-028d39f0-f399-4306-8e9"
+  activate_apis = [
+    "aiplatform.googleapis.com"
+  ]
+}
