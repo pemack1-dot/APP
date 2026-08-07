@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yarn Weight Converter</title>
+<style>
+  :root {
+    --bg: #faf7f2;
+    --surface: #ffffff;
+    --border: #e2d9cc;
+    --text: #2b241c;
+    --muted: #6b6152;
+    --accent: #b5654a;
+    --accent-soft: #f3e2da;
+    --focus: #7c5b45;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1815;
+      --surface: #26211c;
+      --border: #3c352c;
+      --text: #ede6db;
+      --muted: #a89d8a;
+      --accent: #e08a67;
+      --accent-soft: #3a2a23;
+      --focus: #e08a67;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 2rem 1rem 4rem;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin-bottom: 0.25rem; }
+  p.lede { color: var(--muted); margin-top: 0; margin-bottom: 2rem; }
+  section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  h2 { font-size: 1.1rem; margin-top: 0; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }
+  select, input {
+    width: 100%;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  select:focus, input:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+  .result-grid {
+    margin-top: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.75rem;
+  }
+  .stat {
+    background: var(--accent-soft);
+    border-radius: 8px;
+    padding: 0.75rem 0.9rem;
+  }
+  .stat .k { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .stat .v { font-size: 1.05rem; font-weight: 600; margin-top: 0.15rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 1rem; }
+  th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  tr.active td { background: var(--accent-soft); }
+  .out { font-weight: 600; color: var(--accent); }
+  .swap-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 0.4rem 0.7rem;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  .swap-btn:hover { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Yarn Weight Converter</h1>
+  <p class="lede">Look up equivalent yarn weight names across systems, then convert between grams/ounces and meters/yards.</p>
+
+  <section>
+    <h2>Yarn weight category lookup</h2>
+    <label for="category">Yarn weight category</label>
+    <select id="category"></select>
+    <div class="result-grid" id="categoryResult"></div>
+    <table id="categoryTable">
+      <thead>
+        <tr>
+          <th>#</th><th>US name</th><th>UK name</th><th>AU/NZ ply</th>
+          <th>WPI</th><th>Gauge (sts/4in)</th><th>Hook (US)</th><th>Needle (US)</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Weight &harr; length calculator</h2>
+    <p class="lede" style="margin-bottom:1rem;">Enter a yarn's put-up (e.g. "50g = 210m" on the label) to convert any weight or length for that yarn.</p>
+    <div class="row">
+      <div>
+        <label for="labelWeight">Label weight (g)</label>
+        <input type="number" id="labelWeight" value="50" min="0" step="any">
+      </div>
+      <div>
+        <label for="labelLength">Label length (m)</label>
+        <input type="number" id="labelLength" value="210" min="0" step="any">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="fromWeight">Weight you have (g)</label>
+        <input type="number" id="fromWeight" value="100" min="0" step="any">
+      </div>
+      <div>
+        <label for="fromLength">Length you have (m)</label>
+        <input type="number" id="fromLength" placeholder="calculated" readonly>
+      </div>
+    </div>
+    <div class="result-grid" id="calcResult"></div>
+  </section>
+
+  <section>
+    <h2>Quick unit conversion</h2>
+    <div class="row">
+      <div>
+        <label for="gramsIn">Grams</label>
+        <input type="number" id="gramsIn" value="100" min="0" step="any">
+      </div>
+      <div>
+        <label for="ouncesOut">Ounces</label>
+        <input type="text" id="ouncesOut" readonly>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="metersIn">Meters</label>
+        <input type="number" id="metersIn" value="100" min="0" step="any">
+      </div>
+      <div>
+        <label for="yardsOut">Yards</label>
+        <input type="text" id="yardsOut" readonly>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const CATEGORIES = [
+    { num: 0, us: "Lace", uk: "Lace / 2–3 ply", au: "2–3 ply", wpi: "34–40", gauge: "33–40", hook: "B-1 and smaller", needle: "000–1 (1.5–2.25mm)" },
+    { num: 1, us: "Super Fine (Fingering, Sock)", uk: "4 ply", au: "4 ply", wpi: "14–30", gauge: "27–32", hook: "B-1–E-4", needle: "1–3 (2.25–3.25mm)" },
+    { num: 2, us: "Fine (Sport, Baby)", uk: "5 ply", au: "5 ply", wpi: "12–18", gauge: "23–26", hook: "E-4–7", needle: "3–5 (3.25–3.75mm)" },
+    { num: 3, us: "Light (DK, Light Worsted)", uk: "DK (Double Knit)", au: "8 ply", wpi: "11–15", gauge: "21–24", hook: "7–I-9", needle: "5–7 (3.75–4.5mm)" },
+    { num: 4, us: "Medium (Worsted, Afghan, Aran)", uk: "Aran", au: "10 ply", wpi: "9–12", gauge: "16–20", hook: "I-9–K-10.5", needle: "7–9 (4.5–5.5mm)" },
+    { num: 5, us: "Bulky (Chunky, Craft, Rug)", uk: "Chunky", au: "12 ply", wpi: "7–8", gauge: "12–15", hook: "K-10.5–M-13", needle: "9–11 (5.5–8mm)" },
+    { num: 6, us: "Super Bulky (Super Chunky, Roving)", uk: "Super Chunky", au: "14 ply", wpi: "5–6", gauge: "7–11", hook: "M-13–Q", needle: "11–17 (8–12.75mm)" },
+    { num: 7, us: "Jumbo (Roving)", uk: "Jumbo", au: "16+ ply", wpi: "1–4", gauge: "6 and fewer", hook: "Q and larger", needle: "17+ (12.75mm+)" },
+  ];
+
+  const categorySelect = document.getElementById("category");
+  const categoryResult = document.getElementById("categoryResult");
+  const categoryTableBody = document.querySelector("#categoryTable tbody");
+
+  CATEGORIES.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c.num;
+    opt.textContent = `${c.num} — ${c.us}`;
+    categorySelect.appendChild(opt);
+
+    const tr = document.createElement("tr");
+    tr.dataset.num = c.num;
+    tr.innerHTML = `<td>${c.num}</td><td>${c.us}</td><td>${c.uk}</td><td>${c.au}</td><td>${c.wpi}</td><td>${c.gauge}</td><td>${c.hook}</td><td>${c.needle}</td>`;
+    categoryTableBody.appendChild(tr);
+  });
+
+  function renderCategory() {
+    const num = Number(categorySelect.value);
+    const c = CATEGORIES.find(x => x.num === num);
+    categoryResult.innerHTML = `
+      <div class="stat"><div class="k">UK name</div><div class="v">${c.uk}</div></div>
+      <div class="stat"><div class="k">AU/NZ ply</div><div class="v">${c.au}</div></div>
+      <div class="stat"><div class="k">Wraps per inch</div><div class="v">${c.wpi}</div></div>
+      <div class="stat"><div class="k">Gauge (sts/4in)</div><div class="v">${c.gauge}</div></div>
+      <div class="stat"><div class="k">Crochet hook (US)</div><div class="v">${c.hook}</div></div>
+      <div class="stat"><div class="k">Knitting needle (US)</div><div class="v">${c.needle}</div></div>
+    `;
+    document.querySelectorAll("#categoryTable tbody tr").forEach(tr => {
+      tr.classList.toggle("active", Number(tr.dataset.num) === num);
+    });
+  }
+  categorySelect.addEventListener("change", renderCategory);
+  renderCategory();
+
+  const labelWeight = document.getElementById("labelWeight");
+  const labelLength = document.getElementById("labelLength");
+  const fromWeight = document.getElementById("fromWeight");
+  const fromLength = document.getElementById("fromLength");
+  const calcResult = document.getElementById("calcResult");
+
+  function metersPerGram() {
+    const lw = parseFloat(labelWeight.value);
+    const ll = parseFloat(labelLength.value);
+    if (!lw || !ll) return null;
+    return ll / lw;
+  }
+
+  function renderCalc() {
+    const mpg = metersPerGram();
+    calcResult.innerHTML = "";
+    if (mpg === null) {
+      fromLength.value = "";
+      return;
+    }
+    const w = parseFloat(fromWeight.value);
+    if (!isNaN(w)) {
+      const len = w * mpg;
+      fromLength.value = len.toFixed(1);
+      calcResult.innerHTML = `
+        <div class="stat"><div class="k">${w}g is approximately</div><div class="v">${len.toFixed(1)} m / ${(len * 1.09361).toFixed(1)} yd</div></div>
+        <div class="stat"><div class="k">Yardage rate</div><div class="v">${mpg.toFixed(2)} m/g (${(mpg / 0.0283495).toFixed(1)} m/oz)</div></div>
+      `;
+    }
+  }
+  [labelWeight, labelLength, fromWeight].forEach(el => el.addEventListener("input", renderCalc));
+  renderCalc();
+
+  const gramsIn = document.getElementById("gramsIn");
+  const ouncesOut = document.getElementById("ouncesOut");
+  const metersIn = document.getElementById("metersIn");
+  const yardsOut = document.getElementById("yardsOut");
+
+  function renderUnits() {
+    const g = parseFloat(gramsIn.value);
+    ouncesOut.value = isNaN(g) ? "" : (g / 28.3495).toFixed(3);
+    const m = parseFloat(metersIn.value);
+    yardsOut.value = isNaN(m) ? "" : (m * 1.09361).toFixed(2);
+  }
+  gramsIn.addEventListener("input", renderUnits);
+  metersIn.addEventListener("input", renderUnits);
+  renderUnits();
+</script>
+</body>
+</html>
