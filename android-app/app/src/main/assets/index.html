@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yarn &amp; Thread Count Converter</title>
+<style>
+  :root {
+    --bg: #faf7f2;
+    --surface: #ffffff;
+    --border: #e2d9cc;
+    --text: #2b241c;
+    --muted: #6b6152;
+    --accent: #b5654a;
+    --accent-soft: #f3e2da;
+    --focus: #7c5b45;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1815;
+      --surface: #26211c;
+      --border: #3c352c;
+      --text: #ede6db;
+      --muted: #a89d8a;
+      --accent: #e08a67;
+      --accent-soft: #3a2a23;
+      --focus: #e08a67;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 2rem 1rem 4rem;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+  p.lede { color: var(--muted); margin-top: 0; margin-bottom: 1.75rem; font-size: 0.92rem; }
+  section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  h2 { font-size: 1.05rem; margin-top: 0; }
+  h2 .sub { display: block; font-weight: 400; font-size: 0.78rem; color: var(--muted); margin-top: 0.15rem; }
+  .field {
+    display: grid;
+    grid-template-columns: 1fr 130px;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .field:last-child { border-bottom: none; }
+  .field label { font-size: 0.9rem; }
+  .field .desc { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 0.1rem; }
+  input[type=number], input[type=text] {
+    width: 100%;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.95rem;
+    text-align: right;
+  }
+  input:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .note {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 0.75rem;
+    line-height: 1.4;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+  @media (max-width: 520px) { .row { grid-template-columns: 1fr; } .field { grid-template-columns: 1fr 100px; } }
+  code { background: var(--accent-soft); padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Yarn &amp; Thread Count Converter</h1>
+  <p class="lede">Type a value into any field &mdash; every other yarn/thread size system updates instantly, all driven off Tex (grams per 1000&nbsp;m).</p>
+
+  <section>
+    <h2>Master converter</h2>
+    <div id="fields"></div>
+    <p class="note">
+      Direct systems (Tex, Decitex, Denier) increase with thickness. Indirect systems
+      (Ne, Nm, Worsted, Linen/Lea) increase as yarn gets finer. Ticket Number (Tkt) is an
+      approximation (<code>Tkt &asymp; 3000&nbsp;/&nbsp;Tex</code>) &mdash; actual ticket numbers vary by
+      thread construction and fiber, so confirm against the manufacturer's chart for exact
+      sewing thread specs.
+    </p>
+  </section>
+
+  <section>
+    <h2>Custom hank-based system
+      <span class="sub">For less common indirect systems (jute, hemp, woollen cuts/runs, mill-specific counts) &mdash; enter the hank length used by that system.</span>
+    </h2>
+    <div class="row">
+      <div>
+        <label for="hankYards">Hank length (yards)</label>
+        <input type="number" id="hankYards" value="300" min="0" step="any">
+      </div>
+      <div>
+        <label for="hankCount">Count (hanks per lb)</label>
+        <input type="number" id="hankCount" value="10" min="0" step="any">
+      </div>
+    </div>
+    <div class="field">
+      <label>Equivalent Tex</label>
+      <input type="text" id="hankTexOut" readonly>
+    </div>
+    <div class="field">
+      <label>Equivalent Denier</label>
+      <input type="text" id="hankDenierOut" readonly>
+    </div>
+    <p class="note">Formula: <code>Tex = 495,987 / (hank yards &times; count)</code>, derived from 1&nbsp;lb&nbsp;=&nbsp;453.59&nbsp;g and 1&nbsp;yard&nbsp;=&nbsp;0.9144&nbsp;m.</p>
+  </section>
+</div>
+
+<script>
+  // All indirect-count constants K satisfy: count = K / Tex
+  const SYSTEMS = [
+    { key: "tex", label: "Tex", desc: "grams per 1000 m (direct)", toTex: v => v, fromTex: t => t },
+    { key: "dtex", label: "Decitex (dtex)", desc: "grams per 10,000 m (direct)", toTex: v => v / 10, fromTex: t => t * 10 },
+    { key: "denier", label: "Denier", desc: "grams per 9000 m (direct)", toTex: v => v / 9, fromTex: t => t * 9 },
+    { key: "nm", label: "Nm (Metric count)", desc: "1000 m hanks per kg (indirect)", toTex: v => 1000 / v, fromTex: t => 1000 / t },
+    { key: "ne", label: "Ne (English cotton count)", desc: "840 yd hanks per lb (indirect)", toTex: v => 590.5 / v, fromTex: t => 590.5 / t },
+    { key: "worsted", label: "Worsted count (Nw)", desc: "560 yd hanks per lb (indirect)", toTex: v => 885.8 / v, fromTex: t => 885.8 / t },
+    { key: "lea", label: "Linen / Lea count", desc: "300 yd hanks per lb (indirect)", toTex: v => 1653.3 / v, fromTex: t => 1653.3 / t },
+    { key: "tkt", label: "Ticket number (Tkt, approx.)", desc: "common sewing-thread approximation", toTex: v => 3000 / v, fromTex: t => 3000 / t },
+  ];
+
+  const fieldsEl = document.getElementById("fields");
+  const inputs = {};
+
+  SYSTEMS.forEach(sys => {
+    const field = document.createElement("div");
+    field.className = "field";
+    field.innerHTML = `
+      <label for="f-${sys.key}">${sys.label}<span class="desc">${sys.desc}</span></label>
+      <input type="number" id="f-${sys.key}" step="any" min="0">
+    `;
+    fieldsEl.appendChild(field);
+    inputs[sys.key] = field.querySelector("input");
+  });
+
+  function updateFrom(sourceKey) {
+    const sourceSys = SYSTEMS.find(s => s.key === sourceKey);
+    const raw = parseFloat(inputs[sourceKey].value);
+    if (isNaN(raw) || raw <= 0) return;
+    const tex = sourceSys.toTex(raw);
+    SYSTEMS.forEach(sys => {
+      if (sys.key === sourceKey) return;
+      const val = sys.fromTex(tex);
+      inputs[sys.key].value = round(val);
+    });
+  }
+
+  function round(v) {
+    if (!isFinite(v)) return "";
+    return v >= 100 ? v.toFixed(1) : v.toFixed(2);
+  }
+
+  SYSTEMS.forEach(sys => {
+    inputs[sys.key].addEventListener("input", () => updateFrom(sys.key));
+  });
+
+  // Seed with a typical Tex 40 polyester sewing thread
+  inputs.tex.value = 40;
+  updateFrom("tex");
+
+  const hankYards = document.getElementById("hankYards");
+  const hankCount = document.getElementById("hankCount");
+  const hankTexOut = document.getElementById("hankTexOut");
+  const hankDenierOut = document.getElementById("hankDenierOut");
+
+  function updateHank() {
+    const yards = parseFloat(hankYards.value);
+    const count = parseFloat(hankCount.value);
+    if (!yards || !count) {
+      hankTexOut.value = "";
+      hankDenierOut.value = "";
+      return;
+    }
+    const tex = 495987 / (yards * count);
+    hankTexOut.value = round(tex);
+    hankDenierOut.value = round(tex * 9);
+  }
+  hankYards.addEventListener("input", updateHank);
+  hankCount.addEventListener("input", updateHank);
+  updateHank();
+</script>
+</body>
+</html>
